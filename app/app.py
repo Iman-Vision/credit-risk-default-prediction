@@ -9,7 +9,7 @@ st.set_page_config(page_title="Credit Risk Default Prediction", layout="centered
 BASE_DIR = Path(__file__).resolve().parent.parent
 MODEL_PATH = BASE_DIR / "models" / "best_model.joblib"
 COMPARISON_PATH = BASE_DIR / "reports" / "model_comparison.csv"
-DECISION_THRESHOLD = 0.256
+DECISION_THRESHOLD = 0.249
 
 FEATURE_ORDER = [
     "person_age", "person_income", "person_home_ownership", "person_emp_length",
