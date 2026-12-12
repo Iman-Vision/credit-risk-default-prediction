@@ -1,0 +1,19 @@
+# Environment
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local-only inputs (do not push)
+PROJECT_BRIEF.md
+ML 2.pdf
+data/raw/

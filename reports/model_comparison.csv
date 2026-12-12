@@ -1,0 +1,11 @@
+Model,Training Time (s),Accuracy,Precision,Recall,F1,ROC-AUC,CV F1 (mean),Advantages,Limitations
+XGBoost,1.42,0.9409,0.977,0.7475,0.847,0.956,0.836,Usually the most accurate on tabular data; built-in regularisation handles imbalance well.,Many hyperparameters to tune and less interpretable than a linear model.
+Random Forest,1.11,0.9358,0.9864,0.7165,0.8301,0.9333,0.8158,High accuracy and robustness; averaging many trees reduces overfitting.,Slower to train and harder to interpret than a single tree.
+Decision Tree,0.2,0.933,0.9891,0.7017,0.821,0.9071,0.8084,Easy to visualise and explain; captures non-linear splits and mixed feature types.,Prone to overfitting and unstable; small data changes alter the tree.
+Random Forest (balanced),1.24,0.9249,0.8812,0.7588,0.8155,0.9354,0.804,High accuracy and robustness; averaging many trees reduces overfitting.,Slower to train and harder to interpret than a single tree.
+SVM (RBF),13.02,0.9131,0.934,0.6488,0.7657,0.8955,0.7582,Effective in high-dimensional space and models non-linear boundaries with the kernel trick.,Slow to train on large data and sensitive to the C and gamma settings.
+Decision Tree (balanced),0.21,0.8951,0.7617,0.7574,0.7595,0.9074,0.7681,Easy to visualise and explain; captures non-linear splits and mixed feature types.,Prone to overfitting and unstable; small data changes alter the tree.
+SVM (RBF) (balanced),18.83,0.877,0.6964,0.7764,0.7342,0.9108,0.7352,Effective in high-dimensional space and models non-linear boundaries with the kernel trick.,Slow to train on large data and sensitive to the C and gamma settings.
+K-Nearest Neighbors,0.14,0.8894,0.8393,0.6114,0.7075,0.8594,0.6904,Simple and non-parametric; makes no assumption about the data distribution.,Slow at prediction and sensitive to scaling and irrelevant features.
+Logistic Regression,0.81,0.8684,0.7658,0.574,0.6562,0.885,0.6522,"Fast, simple and easy to interpret; outputs calibrated probabilities.",Assumes a linear relationship between the features and the log-odds of default.
+Logistic Regression (balanced),1.08,0.8025,0.5318,0.8145,0.6435,0.8865,0.6427,"Fast, simple and easy to interpret; outputs calibrated probabilities.",Assumes a linear relationship between the features and the log-odds of default.
