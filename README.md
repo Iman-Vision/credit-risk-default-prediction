@@ -17,6 +17,12 @@ rate directly. The two strongest candidates are tuned, a decision threshold is s
 a stated business reason, and a final model is recommended. The result is served through a
 Streamlit app.
 
+## Headline result
+
+**Tuned XGBoost** is the recommended model: **cross-validated F1 0.8319**, **test F1
+0.8393** and **ROC-AUC 0.9481**. At the selected decision threshold of **0.235** the recall
+on the default class is **0.805** and the precision is **0.821**.
+
 ## Dataset
 
 | Item | Detail |
@@ -25,7 +31,7 @@ Streamlit app.
 | Source | Kaggle - `laotse/credit-risk-dataset` |
 | Target | `loan_status` (1 = default, 0 = repaid) |
 | Raw size | 32,581 rows, 12 columns |
-| Cleaned size | 32,409 rows, 15 columns |
+| Cleaned size | 32,409 rows, 14 columns |
 | Class balance | 21.82% defaults in the raw data (21.87% after cleaning) |
 
 Columns: `person_age`, `person_income`, `person_home_ownership`, `person_emp_length`,
@@ -46,7 +52,7 @@ credit-risk-default-prediction/
 │   └── 01_credit_risk_model_comparison.ipynb   # the full pipeline
 ├── images/                                # 13 charts exported as PNG (01-13)
 ├── models/
-│   └── best_model.joblib                  # final fitted pipeline
+│   └── best_model.joblib                  # final pipeline + decision threshold
 ├── reports/
 │   └── model_comparison.csv               # final comparison table
 ├── app/
@@ -66,9 +72,9 @@ raw CSV
   |
   v
 [2] Clean                     remove duplicates and impossible rows,
-  |                           impute missing values, keep genuine outliers
+  |                           keep missing values as NaN, keep genuine outliers
   v
-[3] Feature engineering       loan_to_income, cred_hist_to_age, emp_length_to_age
+[3] Feature engineering       cred_hist_to_age, emp_length_to_age
   |
   v
 [4] Cleaned CSV  --------------------------->  data/processed/
@@ -92,8 +98,8 @@ raw CSV
 [9] Comparison table     ------------------->  reports/model_comparison.csv
   |
   v
-[10] Tuning + threshold       GridSearchCV on the best two; threshold from CV probabilities
-  |
+[10] Tuning + threshold       GridSearchCV on the best two; model chosen by CV F1;
+  |                           threshold from CV probabilities on the training folds
   v
 [11] Best model          ------------------->  models/best_model.joblib
   |
@@ -107,7 +113,8 @@ Design rules applied throughout:
   `images/`, `models/` and `reports/`. Nothing is typed in by hand.
 - **Leakage-safe by construction.** The train/test split happens before any imputation,
   scaling or encoding, and every preprocessing step is fitted inside a scikit-learn
-  `Pipeline`, so the test set never influences the model.
+  `Pipeline`, so the test set never influences the model. Nothing is imputed in the
+  dataframe itself; the missing values stay as NaN and the imputer handles them per fold.
 - **Reproducible.** A single `RANDOM_STATE = 42` seeds the split, the models and the
   cross-validation, and the notebook runs from top to bottom with *Restart and Run All*.
 - **Decoupled app.** The app only reads `models/best_model.joblib` and
@@ -117,27 +124,33 @@ Design rules applied throughout:
 
 ### Data cleaning
 
-- **Missing values.** `loan_int_rate` (3,116 rows, 9.56%) and `person_emp_length`
-  (895 rows, 2.75%) are numeric and skewed, so the median was used (`10.99` and `4.00`).
-  Categorical columns would use the mode. The model relies on the same imputation, fitted
-  inside the pipeline on the training data only.
+- **Missing values.** `loan_int_rate` (3,116 rows, 9.56% raw, 3,094 after cleaning) and
+  `person_emp_length` (895 raw, 887 after cleaning) are numeric and skewed, so the median is
+  used. Nothing is imputed in the dataframe: the NaN values stay in the saved CSV and the
+  median imputer inside the pipeline fills them, fitted on the training folds only. This
+  keeps the test set out of the imputation and keeps the regression target honest.
 - **Duplicates.** 165 exact duplicate rows were removed.
 - **Impossible values.** 7 rows were removed: 5 with `person_age` above 100 and 2 with an
   employment length longer than the person's age or above 60.
 - **Outliers.** Income and loan amount were inspected with boxplots and kept. The extreme
-  values look like genuine high-income and large-loan borrowers rather than errors;
-  tree-based models are not sensitive to them, and capping before the split would risk
-  leakage. The scaler in the pipeline limits the effect on the distance-based models.
+  values look like genuine high-income and large-loan borrowers rather than errors. Tree
+  models split on thresholds and are unaffected by them; scaling does not shrink an outlier,
+  so Logistic Regression and SVM can be slightly affected, but neither is the chosen model
+  and removing real records would lose information.
 
 ### Feature engineering
 
-Three features are added, none of which uses the target:
+Two features are added, neither of which uses the target:
 
 | Feature | Definition | Reason |
 |---|---|---|
-| `loan_to_income` | `loan_amnt / person_income` | Direct measure of the repayment burden. |
 | `cred_hist_to_age` | `cb_person_cred_hist_length / person_age` | How mature the credit record is relative to age. |
 | `emp_length_to_age` | `person_emp_length / person_age` | Employment stability relative to age. |
+
+A third candidate, `loan_to_income` (`loan_amnt / person_income`), was dropped: the raw
+column `loan_percent_income` is already that ratio (correlation above 0.99), so keeping both
+would duplicate the signal, split the permutation importance between two identical inputs and
+destabilise the Logistic Regression coefficients.
 
 ### Leakage prevention
 
@@ -177,72 +190,93 @@ Metrics are for the default class (label 1). The split is 70/30, so the test set
 
 | Model | Training Time (s) | Accuracy | Precision | Recall | F1 | ROC-AUC | CV F1 (mean) |
 |---|---|---|---|---|---|---|---|
-| XGBoost | 1.10 | 0.9374 | 0.9668 | 0.7389 | 0.8376 | 0.9513 | 0.8313 |
-| Random Forest | 0.94 | 0.9355 | 0.9801 | 0.7197 | 0.8299 | 0.9341 | 0.8202 |
-| Decision Tree | 0.14 | 0.9316 | 0.9841 | 0.6985 | 0.8171 | 0.9027 | 0.8090 |
-| SVM (RBF) | 6.97 | 0.9115 | 0.9248 | 0.6482 | 0.7622 | 0.8924 | 0.7535 |
-| Logistic Regression | 0.16 | 0.8542 | 0.7395 | 0.5141 | 0.6065 | 0.8707 | 0.6230 |
+| XGBoost | 1.53 | 0.9373 | 0.9679 | 0.7375 | 0.8372 | 0.9487 | 0.8308 |
+| Random Forest | 1.12 | 0.9353 | 0.9801 | 0.7187 | 0.8293 | 0.9336 | 0.8205 |
+| Decision Tree | 0.14 | 0.9315 | 0.9847 | 0.6976 | 0.8166 | 0.9022 | 0.8084 |
+| SVM (RBF) | 9.34 | 0.9070 | 0.9073 | 0.6402 | 0.7507 | 0.8917 | 0.7417 |
+| Logistic Regression | 0.16 | 0.8499 | 0.7283 | 0.5005 | 0.5933 | 0.8624 | 0.6069 |
 
 The saved table, including the advantages and limitations of each algorithm, is in
 `reports/model_comparison.csv`.
 
 ## Best model
 
-**Tuned XGBoost**, the recommended model:
+**Tuned XGBoost**, chosen by cross-validated F1 on the training folds:
 
 | Metric | Value |
 |---|---|
-| Accuracy | 0.9376 |
-| Precision | 0.9617 |
-| Recall | 0.7441 |
-| F1 | 0.8390 |
-| ROC-AUC | 0.9517 |
-| Cross-validated F1 (mean) | 0.8321 |
+| Accuracy | 0.9382 |
+| Precision | 0.9727 |
+| Recall | 0.7380 |
+| F1 | 0.8393 |
+| ROC-AUC | 0.9481 |
+| Cross-validated F1 (mean) | 0.8319 |
 
-The evidence for this choice: XGBoost has the highest test F1, the highest ROC-AUC and the
-highest cross-validated F1 of the five models, and its cross-validation score is stable
-(standard deviation 0.0088). Boosting fits the non-linear feature interactions and the
-imbalance in this dataset better than a single tree, a bagged forest, a linear boundary or a
-kernel model.
+The choice is made purely on the cross-validated F1, and the test set is used only once, for
+this final report. XGBoost holds the highest cross-validated F1 of the five models and its
+score is stable (standard deviation 0.0081). Boosting fits the non-linear feature
+interactions and the imbalance in this dataset better than a single tree, a bagged forest, a
+linear boundary or a kernel model.
 
 ### Hyperparameter tuning
 
 `GridSearchCV` (5-fold stratified, `scoring="f1"`) was run for Random Forest and XGBoost. On
-the test set, tuning gave no real improvement: tuned XGBoost F1 = 0.8390 against 0.8376 for
-the notebook's own settings, and tuned Random Forest F1 = 0.8299 against 0.8299. The tuned
-XGBoost still holds the highest F1 of every candidate, so it is kept as the final model.
+the test set, tuning gave no real improvement: tuned XGBoost F1 = 0.8393 against 0.8372 for
+the notebook's own settings, and tuned Random Forest F1 = 0.8280 against 0.8293. The tuned
+scores come from the same folds that selected the parameters, so they are slightly
+optimistic, but the gap to the defaults is within noise either way. Tuned XGBoost still holds
+the highest F1, so it is kept as the final model.
 
 ### Decision threshold
 
 The default 0.5 threshold is not optimal when defaults are rare. Using cross-validated
-probabilities on the **training** set, a threshold of **0.249** is chosen to reach a recall
+probabilities on the **training** set, a threshold of **0.235** is chosen to reach a recall
 of at least 0.80 with the highest precision available at that recall. Applied once to the
-test set, recall on the default class rises from 0.7441 to **0.8076** while precision stays
-at 0.8327. The trade-off favours catching defaulters, because a missed default is more
-costly than a rejected good customer.
+test set, recall on the default class rises from 0.7380 to **0.8048** (about 7 points) while
+precision falls from 0.9727 to **0.8214** (about 15 points), and F1 moves from 0.8393 to
+0.8130. The trade-off favours catching defaulters, because a missed default is more costly
+than a rejected good customer. The model file stores the threshold together with the model,
+so the app applies the same cut-off.
 
 ## Key findings
 
 - Default risk rises sharply with the loan grade: grade G defaults at **98.44%** and grade
-  A at **9.96%**.
+  A at **9.96%**. Grade G has only 64 rows, so its rate is unstable.
 - By loan intent, **DEBTCONSOLIDATION** has the highest default rate (**28.68%**) and
   VENTURE the lowest (14.86%).
 - By home ownership, **RENT** borrowers default at **31.61%** against **7.49%** for OWN.
+  The "OTHER" group has only 106 rows, so its rate is also unstable.
 - A previous default on file raises the default rate to **37.86%** (against 18.44%).
-- The features the model relies on most are `loan_to_income` (0.324), `loan_grade` (0.228)
-  and `loan_percent_income` (0.182), followed by `person_home_ownership` (0.161) and
-  `loan_intent` (0.123).
+- The features the model relies on most (permutation importance) are `loan_percent_income`
+  (0.254), `loan_grade` (0.240), `person_home_ownership` (0.163), `loan_intent` (0.127) and
+  `person_income` (0.101).
+- `loan_int_rate` has an almost zero importance (0.002): the rate is largely set by
+  `loan_grade`, so it adds little once the grade is known. The same overlap explains the high
+  R-squared in the regression extension.
+- In the error analysis, the defaulters the model misses tend to have a lower
+  `loan_percent_income` (mean 0.15 against 0.27 for the caught defaulters) and are more often
+  in grades A to C, where the grade signal is weakest.
+
+### Regression extension
+
+Predicting `loan_int_rate` with the rows that have a real rate (29,315 of 32,409), a mean
+baseline scores R-squared 0.00, Linear Regression 0.87 and the Random Forest regressor 0.90.
 
 ## Streamlit app
 
-The app in `app/app.py` provides a clean, single-accent interface with two tabs:
+The app in `app/app.py` provides a clean, bank-themed interface with a light/dark toggle and
+three tabs:
 
-- **Predict** - a form for the borrower details (age, income, home ownership, employment
-  length, loan intent, grade, loan amount, interest rate, previous default, credit history
-  length). It loads `models/best_model.joblib`, shows the probability of default and the
-  decision at the 0.249 threshold, and notes that the result is a model estimate, not a
-  lending decision. The derived features are computed the same way as in the notebook.
-- **Model comparison** - the full table from `reports/model_comparison.csv`.
+- **Assess an application** - a form for the borrower details (age, income, home ownership,
+  employment length, loan intent, grade, loan amount, interest rate, previous default, credit
+  history length). It loads `models/best_model.joblib` (model plus threshold), shows the
+  probability of default, the risk band and the decision at the 0.235 threshold, and notes
+  that the result is a model estimate, not a lending decision. The derived features are
+  computed the same way as in the notebook.
+- **Model comparison** - the model metrics, the F1 / precision-recall-F1 / ROC-AUC charts and
+  the full table from `reports/model_comparison.csv`.
+- **Data insights** - portfolio statistics and default-rate charts by grade, loan intent and
+  home ownership, plus the feature-importance, ROC and threshold charts.
 
 All paths are relative to the project root, so the app works when deployed.
 
@@ -254,6 +288,9 @@ python -m venv .venv
 source .venv/bin/activate         # macOS or Linux
 pip install -r requirements.txt
 ```
+
+`requirements.txt` pins the exact versions used, which matters because the saved
+`best_model.joblib` is loaded by the same scikit-learn and XGBoost versions.
 
 Open `notebooks/01_credit_risk_model_comparison.ipynb`, select the `.venv` interpreter as
 the kernel, and run all cells from top to bottom. This regenerates the charts, the cleaned
@@ -275,7 +312,8 @@ streamlit run app/app.py
 ## Limitations
 
 The project uses a single static dataset with no time dimension and no fairness check
-across demographic groups. The decision threshold is chosen on cross-validated training data
-rather than a real cost matrix. The results are a model estimate, not a lending decision.
-Natural next steps are a cost-based threshold, validation on more recent loans, a fairness
-review, and monitoring in production.
+across demographic groups. `person_age` is used as an input, and age is a sensitive attribute
+in lending, so it should be reviewed before any real use. The decision threshold is chosen on
+cross-validated training data rather than a real cost matrix. The results are a model
+estimate, not a lending decision. Natural next steps are a cost-based threshold, validation
+on more recent loans, a fairness review, and monitoring in production.

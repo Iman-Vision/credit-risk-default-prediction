@@ -16,7 +16,7 @@ MODEL_PATH = BASE_DIR / "models" / "best_model.joblib"
 COMPARISON_PATH = BASE_DIR / "reports" / "model_comparison.csv"
 PROCESSED_PATH = BASE_DIR / "data" / "processed" / "credit_risk_cleaned.csv"
 IMAGES_DIR = BASE_DIR / "images"
-DEFAULT_THRESHOLD = 0.249
+DEFAULT_THRESHOLD = 0.235
 DECISION_THRESHOLD = DEFAULT_THRESHOLD
 
 GRADE_ORDER = ["A", "B", "C", "D", "E", "F", "G"]
