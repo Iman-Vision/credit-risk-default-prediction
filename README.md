@@ -10,8 +10,8 @@ more than rejecting a good customer, so the model is judged mainly by its **reca
 default class**, together with precision, F1 and ROC-AUC. Accuracy alone is misleading
 because defaults are the minority class.
 
-This project cleans and explores the data, trains five classification algorithms - Logistic
-Regression, Decision Tree, Random Forest, SVM and XGBoost - and evaluates each one on a
+This project cleans and explores the data, trains six classification algorithms - Logistic
+Regression, Decision Tree, Random Forest, SVM, KNN and XGBoost - and evaluates each one on a
 held-out test set and with cross-validation. A regression extension predicts the interest
 rate directly. The two strongest candidates are tuned, a decision threshold is selected with
 a stated business reason, and a final model is recommended. The result is served through a
@@ -19,9 +19,21 @@ Streamlit app.
 
 ## Headline result
 
-**Tuned XGBoost** is the recommended model: **cross-validated F1 0.8319**, **test F1
-0.8393** and **ROC-AUC 0.9481**. At the selected decision threshold of **0.235** the recall
-on the default class is **0.805** and the precision is **0.821**.
+**Tuned XGBoost** is the recommended model: **ROC-AUC 0.9506** and **test F1 0.8394**
+(cross-validated F1 0.8333). Because defaults are the minority class, accuracy is not the
+headline: the model is judged by how well it ranks and catches defaulters.
+
+Two operating points are reported, both with thresholds chosen on cross-validated training
+probabilities and applied once to the test set:
+
+| Operating point | Threshold | Precision | Recall | F1 |
+|---|---|---|---|---|
+| Recall-oriented | 0.236 | 0.812 | 0.815 | 0.813 |
+| High-precision | 0.586 | **0.976** | 0.740 | 0.842 |
+
+The recall-oriented point catches the most defaulters. The high-precision point makes almost
+every rejection correct (97.6% precision), at the cost of missing about 26% of defaulters.
+The right choice depends on whether a missed default or a rejected good customer costs more.
 
 ## Dataset
 
@@ -88,8 +100,8 @@ raw CSV
   |                           grade    -> ordinal encode A..G
   |                           category -> one-hot encode (unknown = ignore)
   v
-[7] Model training            five algorithms: Logistic Regression, Decision Tree,
-  |                           Random Forest, SVM (RBF) and XGBoost
+[7] Model training            six algorithms: Logistic Regression, Decision Tree,
+  |                           Random Forest, SVM (RBF), KNN and XGBoost
   |
   v
 [8] Evaluation                test metrics, confusion matrices, 5-fold stratified CV,
@@ -98,8 +110,8 @@ raw CSV
 [9] Comparison table     ------------------->  reports/model_comparison.csv
   |
   v
-[10] Tuning + threshold       GridSearchCV on the best two; model chosen by CV F1;
-  |                           threshold from CV probabilities on the training folds
+[10] Tuning + threshold       RandomizedSearchCV on the best two; model chosen by CV F1;
+  |                           thresholds from CV probabilities on the training folds
   v
 [11] Best model          ------------------->  models/best_model.joblib
   |
@@ -162,7 +174,7 @@ need scaling, so the comparison is fair and the workflow identical.
 
 ## Models and why these models
 
-Five algorithms are trained so the comparison covers the main algorithm families rather than
+Six algorithms are trained so the comparison covers the main algorithm families rather than
 a set of similar models. Each one tests a different assumption about the data.
 
 | Model | Family | Why it is in the comparison |
@@ -170,7 +182,8 @@ a set of similar models. Each one tests a different assumption about the data.
 | Logistic Regression | Linear | Fast, interpretable baseline; shows how far a linear decision boundary gets. |
 | Decision Tree | Single tree | Non-linear and directly readable; captures threshold effects. |
 | Random Forest | Bagged ensemble | Averaging many trees removes the variance of one tree while keeping non-linear splits. |
-| SVM (RBF) | Kernel / margin | Bends a non-linear boundary in a way that differs from the tree methods. |
+| SVM (RBF) | Kernel / margin | Bends a non-linear boundary in a way that differs from the tree methods; `class_weight="balanced"` to test the effect on recall. |
+| KNN | Instance-based | Makes no assumption about the shape of the boundary; a simple non-parametric reference. |
 | XGBoost | Boosted ensemble | Adds trees that correct previous errors; usually the strongest on tabular data. |
 
 Complexity-limiting hyperparameters were set deliberately to control overfitting, and the
@@ -190,13 +203,16 @@ Metrics are for the default class (label 1). The split is 70/30, so the test set
 
 | Model | Training Time (s) | Accuracy | Precision | Recall | F1 | ROC-AUC | CV F1 (mean) |
 |---|---|---|---|---|---|---|---|
-| XGBoost | 1.53 | 0.9373 | 0.9679 | 0.7375 | 0.8372 | 0.9487 | 0.8308 |
-| Random Forest | 1.12 | 0.9353 | 0.9801 | 0.7187 | 0.8293 | 0.9336 | 0.8205 |
-| Decision Tree | 0.14 | 0.9315 | 0.9847 | 0.6976 | 0.8166 | 0.9022 | 0.8084 |
-| SVM (RBF) | 9.34 | 0.9070 | 0.9073 | 0.6402 | 0.7507 | 0.8917 | 0.7417 |
+| XGBoost | 1.33 | 0.9373 | 0.9679 | 0.7375 | 0.8372 | 0.9487 | 0.8308 |
+| Random Forest | 1.20 | 0.9353 | 0.9801 | 0.7187 | 0.8293 | 0.9336 | 0.8205 |
+| Decision Tree | 0.16 | 0.9315 | 0.9847 | 0.6976 | 0.8166 | 0.9022 | 0.8084 |
+| SVM (RBF) | 15.87 | 0.8656 | 0.6644 | 0.7785 | 0.7169 | 0.9040 | 0.7159 |
+| KNN | 0.09 | 0.8852 | 0.8791 | 0.5508 | 0.6773 | 0.8790 | 0.6675 |
 | Logistic Regression | 0.16 | 0.8499 | 0.7283 | 0.5005 | 0.5933 | 0.8624 | 0.6069 |
 
-The saved table, including the advantages and limitations of each algorithm, is in
+The SVM uses `class_weight="balanced"`, which trades precision for recall, so its recall is
+high but its F1 is lower than the tree models. The saved table, including the tuned models,
+their tuning times, and the advantages and limitations of each algorithm, is in
 `reports/model_comparison.csv`.
 
 ## Best model
@@ -205,38 +221,47 @@ The saved table, including the advantages and limitations of each algorithm, is 
 
 | Metric | Value |
 |---|---|
-| Accuracy | 0.9382 |
-| Precision | 0.9727 |
-| Recall | 0.7380 |
-| F1 | 0.8393 |
-| ROC-AUC | 0.9481 |
-| Cross-validated F1 (mean) | 0.8319 |
+| Accuracy | 0.9374 |
+| Precision | 0.9550 |
+| Recall | 0.7488 |
+| F1 | 0.8394 |
+| ROC-AUC | 0.9506 |
+| Cross-validated F1 (mean) | 0.8333 |
 
-The choice is made purely on the cross-validated F1, and the test set is used only once, for
-this final report. XGBoost holds the highest cross-validated F1 of the five models and its
-score is stable (standard deviation 0.0081). Boosting fits the non-linear feature
+The final model is selected by cross-validated F1 on the training folds; the test metrics are
+reported for comparison. XGBoost holds the highest cross-validated F1 of the six models and
+its score is stable (standard deviation 0.0081). Boosting fits the non-linear feature
 interactions and the imbalance in this dataset better than a single tree, a bagged forest, a
-linear boundary or a kernel model.
+linear boundary, a kernel model or a nearest-neighbour rule.
 
 ### Hyperparameter tuning
 
-`GridSearchCV` (5-fold stratified, `scoring="f1"`) was run for Random Forest and XGBoost. On
-the test set, tuning gave no real improvement: tuned XGBoost F1 = 0.8393 against 0.8372 for
-the notebook's own settings, and tuned Random Forest F1 = 0.8280 against 0.8293. The tuned
-scores come from the same folds that selected the parameters, so they are slightly
-optimistic, but the gap to the defaults is within noise either way. Tuned XGBoost still holds
-the highest F1, so it is kept as the final model.
+`RandomizedSearchCV` (5-fold stratified, `scoring="f1"`, 40 sampled configurations) was run
+for Random Forest and XGBoost. On the test set, tuning gave no real improvement: tuned
+XGBoost F1 = 0.8394 against 0.8372 for the notebook's own settings, and tuned Random Forest
+F1 = 0.8280 against 0.8293. The cross-validated F1 standard deviation is about 0.008, so
+these gaps are within noise rather than a real gain. Tuned XGBoost still holds the highest
+F1, so it is kept as the final model.
 
-### Decision threshold
+### Decision thresholds
 
-The default 0.5 threshold is not optimal when defaults are rare. Using cross-validated
-probabilities on the **training** set, a threshold of **0.235** is chosen to reach a recall
-of at least 0.80 with the highest precision available at that recall. Applied once to the
-test set, recall on the default class rises from 0.7380 to **0.8048** (about 7 points) while
-precision falls from 0.9727 to **0.8214** (about 15 points), and F1 moves from 0.8393 to
-0.8130. The trade-off favours catching defaulters, because a missed default is more costly
-than a rejected good customer. The model file stores the threshold together with the model,
-so the app applies the same cut-off.
+The default 0.5 threshold is not optimal when defaults are rare, so two operating points are
+derived from cross-validated probabilities on the **training** set and applied once to the
+test set.
+
+| Operating point | Threshold | Precision | Recall | F1 |
+|---|---|---|---|---|
+| Recall-oriented | 0.236 | 0.8116 | 0.8147 | 0.8131 |
+| High-precision | 0.586 | 0.9758 | 0.7399 | 0.8416 |
+
+The recall-oriented threshold is the highest precision available while keeping recall at or
+above 0.80. It lifts recall on the default class from 0.7488 (at 0.5) to **0.8147** (about 7
+points) while precision falls from 0.9550 to 0.8116; the trade-off favours catching defaulters
+because a missed default is more costly than a rejected good customer. The high-precision
+threshold is chosen as the point where precision first reaches 0.97. It makes almost every
+rejection correct (**97.6%** precision) while still catching 0.740 of defaulters, so a lender
+who wants few false alarms can pick it instead. The model file stores the recall-oriented
+threshold together with the model, so the app applies that cut-off.
 
 ## Key findings
 
@@ -248,9 +273,9 @@ so the app applies the same cut-off.
   The "OTHER" group has only 106 rows, so its rate is also unstable.
 - A previous default on file raises the default rate to **37.86%** (against 18.44%).
 - The features the model relies on most (permutation importance) are `loan_percent_income`
-  (0.254), `loan_grade` (0.240), `person_home_ownership` (0.163), `loan_intent` (0.127) and
-  `person_income` (0.101).
-- `loan_int_rate` has an almost zero importance (0.002): the rate is largely set by
+  (0.226), `loan_grade` (0.216), `person_home_ownership` (0.163), `loan_intent` (0.128) and
+  `person_income` (0.121).
+- `loan_int_rate` has an almost zero importance (0.006): the rate is largely set by
   `loan_grade`, so it adds little once the grade is known. The same overlap explains the high
   R-squared in the regression extension.
 - In the error analysis, the defaulters the model misses tend to have a lower
@@ -270,11 +295,12 @@ three tabs:
 - **Assess an application** - a form for the borrower details (age, income, home ownership,
   employment length, loan intent, grade, loan amount, interest rate, previous default, credit
   history length). It loads `models/best_model.joblib` (model plus threshold), shows the
-  probability of default, the risk band and the decision at the 0.235 threshold, and notes
+  probability of default, the risk band and the decision at the 0.236 threshold, and notes
   that the result is a model estimate, not a lending decision. The derived features are
   computed the same way as in the notebook.
 - **Model comparison** - the model metrics, the F1 / precision-recall-F1 / ROC-AUC charts and
-  the full table from `reports/model_comparison.csv`.
+  the full table (six default models plus the two tuned ones) from
+  `reports/model_comparison.csv`.
 - **Data insights** - portfolio statistics and default-rate charts by grade, loan intent and
   home ownership, plus the feature-importance, ROC and threshold charts.
 

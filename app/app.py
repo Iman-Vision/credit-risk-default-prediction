@@ -16,7 +16,7 @@ MODEL_PATH = BASE_DIR / "models" / "best_model.joblib"
 COMPARISON_PATH = BASE_DIR / "reports" / "model_comparison.csv"
 PROCESSED_PATH = BASE_DIR / "data" / "processed" / "credit_risk_cleaned.csv"
 IMAGES_DIR = BASE_DIR / "images"
-DEFAULT_THRESHOLD = 0.235
+DEFAULT_THRESHOLD = 0.236
 DECISION_THRESHOLD = DEFAULT_THRESHOLD
 
 GRADE_ORDER = ["A", "B", "C", "D", "E", "F", "G"]
@@ -276,15 +276,15 @@ with st.sidebar:
     dark_mode = st.toggle("Dark theme", value=False, key="dark_mode")
     st.divider()
     st.caption("Model")
-    st.markdown("**Recommended:** XGBoost")
+    st.markdown("**Recommended:** Tuned XGBoost")
     st.markdown(f"**Decision threshold:** {DECISION_THRESHOLD:.1%}")
     if comparison is not None:
-        best = comparison.iloc[0]
+        best = comparison.sort_values("F1", ascending=False).iloc[0]
         st.markdown(f"**Test F1:** {best['F1']:.3f}")
         st.markdown(f"**ROC-AUC:** {best['ROC-AUC']:.3f}")
     st.divider()
-    st.caption("Five models were compared in the notebook: Logistic Regression, "
-               "Decision Tree, Random Forest, SVM and XGBoost.")
+    st.caption("Six models were compared in the notebook: Logistic Regression, "
+               "Decision Tree, Random Forest, SVM, KNN and XGBoost.")
 
 palette = DARK if dark_mode else LIGHT
 st.markdown(theme_css(palette), unsafe_allow_html=True)
@@ -356,7 +356,8 @@ with tab_compare:
     if comparison is None:
         st.warning("reports/model_comparison.csv was not found. Run the notebook first.")
     else:
-        best = comparison.iloc[0]
+        ranked = comparison.sort_values("F1", ascending=False)
+        best = ranked.iloc[0]
         col_a, col_b, col_c, col_d = st.columns(4)
         col_a.metric("Recommended model", best["Model"])
         col_b.metric("F1 on test set", f"{best['F1']:.3f}")
@@ -364,19 +365,19 @@ with tab_compare:
         col_d.metric("CV F1 (mean)", f"{best['CV F1 (mean)']:.3f}")
 
         st.subheader("F1 score by model")
-        st.bar_chart(comparison.set_index("Model")["F1"], color=palette["accent"])
+        st.bar_chart(ranked.set_index("Model")["F1"], color=palette["accent"])
         st.caption("F1 on the default class, held-out test set (higher is better).")
 
         st.subheader("Precision, recall and F1 side by side")
-        st.bar_chart(comparison.set_index("Model")[["Precision", "Recall", "F1"]])
+        st.bar_chart(ranked.set_index("Model")[["Precision", "Recall", "F1"]])
         st.caption("Recall matters most here, because a missed default is the costly error.")
 
         st.subheader("ROC-AUC by model")
-        st.bar_chart(comparison.set_index("Model")["ROC-AUC"], color=palette["gold"])
+        st.bar_chart(ranked.set_index("Model")["ROC-AUC"], color=palette["gold"])
         st.caption("ROC-AUC measures how well each model ranks borrowers by risk.")
 
         with st.expander("Full comparison table"):
-            st.dataframe(comparison, width="stretch", hide_index=True)
+            st.dataframe(ranked, width="stretch", hide_index=True)
         st.caption("Metrics are measured on the held-out test set. The table is sorted by F1.")
 
 with tab_insights:
@@ -420,7 +421,7 @@ with tab_insights:
                    "grade and home ownership drive the predictions most.")
 
         st.subheader("How the models rank risk")
-        show_image("09_roc_curves.png", "ROC curves for the five models.")
+        show_image("09_roc_curves.png", "ROC curves for the compared models.")
         show_image("12_threshold_precision_recall.png",
                    "Precision and recall as the decision threshold moves; the chosen "
                    "threshold sits where recall reaches about 0.80.")
