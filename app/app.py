@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import joblib
+import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -13,13 +14,18 @@ st.set_page_config(
 BASE_DIR = Path(__file__).resolve().parent.parent
 MODEL_PATH = BASE_DIR / "models" / "best_model.joblib"
 COMPARISON_PATH = BASE_DIR / "reports" / "model_comparison.csv"
-DECISION_THRESHOLD = 0.249
+PROCESSED_PATH = BASE_DIR / "data" / "processed" / "credit_risk_cleaned.csv"
+IMAGES_DIR = BASE_DIR / "images"
+DEFAULT_THRESHOLD = 0.249
+DECISION_THRESHOLD = DEFAULT_THRESHOLD
+
+GRADE_ORDER = ["A", "B", "C", "D", "E", "F", "G"]
 
 FEATURE_ORDER = [
     "person_age", "person_income", "person_home_ownership", "person_emp_length",
     "loan_intent", "loan_grade", "loan_amnt", "loan_int_rate", "loan_percent_income",
     "cb_person_default_on_file", "cb_person_cred_hist_length",
-    "loan_to_income", "cred_hist_to_age", "emp_length_to_age",
+    "cred_hist_to_age", "emp_length_to_age",
 ]
 
 LIGHT = {
@@ -171,7 +177,10 @@ def theme_css(p):
 
 @st.cache_resource
 def load_model():
-    return joblib.load(MODEL_PATH)
+    saved = joblib.load(MODEL_PATH)
+    if isinstance(saved, dict):
+        return saved["model"], float(saved.get("threshold", DEFAULT_THRESHOLD))
+    return saved, DEFAULT_THRESHOLD
 
 
 @st.cache_data
@@ -179,6 +188,38 @@ def load_comparison():
     if COMPARISON_PATH.exists():
         return pd.read_csv(COMPARISON_PATH)
     return None
+
+
+@st.cache_data
+def load_dataset():
+    if PROCESSED_PATH.exists():
+        return pd.read_csv(PROCESSED_PATH)
+    return None
+
+
+def default_rate_table(df, col, order=None):
+    g = df.groupby(col)["loan_status"].agg(["mean", "count"]).reset_index()
+    g["default_rate"] = (g["mean"] * 100).round(1)
+    if order is not None:
+        g[col] = pd.Categorical(g[col], categories=order, ordered=True)
+        g = g.sort_values(col)
+    else:
+        g = g.sort_values("default_rate", ascending=False)
+    return g.set_index(col)["default_rate"]
+
+
+def histogram(series, bins=25, low=None, high=None):
+    values = series.dropna().to_numpy()
+    rng = (low, high) if low is not None and high is not None else None
+    counts, edges = np.histogram(values, bins=bins, range=rng)
+    labels = [f"{edges[i]:.0f}-{edges[i + 1]:.0f}" for i in range(len(counts))]
+    return pd.DataFrame({"loans": counts}, index=pd.Index(labels, name="range"))
+
+
+def show_image(name, caption):
+    path = IMAGES_DIR / name
+    if path.exists():
+        st.image(str(path), caption=caption, width="stretch")
 
 
 def risk_band(probability, p):
@@ -223,8 +264,9 @@ def render_result(probability, p):
     )
 
 
-model = load_model()
+model, DECISION_THRESHOLD = load_model()
 comparison = load_comparison()
+dataset = load_dataset()
 
 with st.sidebar:
     st.markdown('<div class="cr-brand">Credit Risk</div>'
@@ -234,7 +276,7 @@ with st.sidebar:
     dark_mode = st.toggle("Dark theme", value=False, key="dark_mode")
     st.divider()
     st.caption("Model")
-    st.markdown(f"**Recommended:** {'Tuned XGBoost'}")
+    st.markdown("**Recommended:** XGBoost")
     st.markdown(f"**Decision threshold:** {DECISION_THRESHOLD:.1%}")
     if comparison is not None:
         best = comparison.iloc[0]
@@ -254,7 +296,9 @@ st.caption(
     "probability of default and the model's decision."
 )
 
-tab_predict, tab_compare = st.tabs(["Assess an application", "Model comparison"])
+tab_predict, tab_compare, tab_insights = st.tabs(
+    ["Assess an application", "Model comparison", "Data insights"]
+)
 
 with tab_predict:
     st.markdown(
@@ -300,7 +344,6 @@ with tab_predict:
             "loan_percent_income": round(loan_amnt / person_income, 2),
             "cb_person_default_on_file": cb_person_default_on_file,
             "cb_person_cred_hist_length": cb_person_cred_hist_length,
-            "loan_to_income": loan_amnt / person_income,
             "cred_hist_to_age": cb_person_cred_hist_length / person_age,
             "emp_length_to_age": person_emp_length / person_age,
         }])[FEATURE_ORDER]
@@ -314,12 +357,79 @@ with tab_compare:
         st.warning("reports/model_comparison.csv was not found. Run the notebook first.")
     else:
         best = comparison.iloc[0]
-        col_a, col_b, col_c = st.columns(3)
+        col_a, col_b, col_c, col_d = st.columns(4)
         col_a.metric("Recommended model", best["Model"])
         col_b.metric("F1 on test set", f"{best['F1']:.3f}")
         col_c.metric("ROC-AUC", f"{best['ROC-AUC']:.3f}")
+        col_d.metric("CV F1 (mean)", f"{best['CV F1 (mean)']:.3f}")
+
+        st.subheader("F1 score by model")
         st.bar_chart(comparison.set_index("Model")["F1"], color=palette["accent"])
-        st.caption("F1 score by model on the held-out test set (higher is better).")
+        st.caption("F1 on the default class, held-out test set (higher is better).")
+
+        st.subheader("Precision, recall and F1 side by side")
+        st.bar_chart(comparison.set_index("Model")[["Precision", "Recall", "F1"]])
+        st.caption("Recall matters most here, because a missed default is the costly error.")
+
+        st.subheader("ROC-AUC by model")
+        st.bar_chart(comparison.set_index("Model")["ROC-AUC"], color=palette["gold"])
+        st.caption("ROC-AUC measures how well each model ranks borrowers by risk.")
+
         with st.expander("Full comparison table"):
             st.dataframe(comparison, width="stretch", hide_index=True)
         st.caption("Metrics are measured on the held-out test set. The table is sorted by F1.")
+
+with tab_insights:
+    if dataset is None:
+        st.warning("data/processed/credit_risk_cleaned.csv was not found. Run the notebook first.")
+    else:
+        st.subheader("Portfolio at a glance")
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Loans", f"{len(dataset):,}")
+        m2.metric("Default rate", f"{dataset['loan_status'].mean() * 100:.1f}%")
+        m3.metric("Average interest rate", f"{dataset['loan_int_rate'].mean():.1f}%")
+        m4.metric("Average loan amount", f"${dataset['loan_amnt'].mean():,.0f}")
+
+        left, right = st.columns(2)
+        with left:
+            st.subheader("Default rate by loan grade")
+            st.bar_chart(default_rate_table(dataset, "loan_grade", GRADE_ORDER),
+                         color=palette["accent"])
+            st.caption("Risk climbs sharply from grade A to grade G. Grade G holds only "
+                       "64 loans, so its rate is unstable.")
+        with right:
+            st.subheader("Default rate by loan intent")
+            st.bar_chart(default_rate_table(dataset, "loan_intent"), color=palette["accent"])
+            st.caption("Debt consolidation and medical loans carry the highest risk.")
+
+        left2, right2 = st.columns(2)
+        with left2:
+            st.subheader("Default rate by home ownership")
+            st.bar_chart(default_rate_table(dataset, "person_home_ownership"),
+                         color=palette["accent"])
+            st.caption("Renters default roughly four times as often as owners.")
+        with right2:
+            st.subheader("Interest rate distribution")
+            st.bar_chart(histogram(dataset["loan_int_rate"], bins=25), color=palette["gold"])
+            st.caption("Most loans are priced between 5% and 15%.")
+
+        st.divider()
+        st.subheader("What the model relies on")
+        show_image("13_feature_importance.png",
+                   "Permutation importance on the test set: loan share of income, "
+                   "grade and home ownership drive the predictions most.")
+
+        st.subheader("How the models rank risk")
+        show_image("09_roc_curves.png", "ROC curves for the five models.")
+        show_image("12_threshold_precision_recall.png",
+                   "Precision and recall as the decision threshold moves; the chosen "
+                   "threshold sits where recall reaches about 0.80.")
+
+        st.subheader("Reading the errors")
+        st.markdown(
+            "- At the chosen threshold the model still misses some defaulters, and those "
+            "missed cases tend to have a **lower loan share of income** and **better "
+            "grades**, so they look safe on paper.\n"
+            "- Those are exactly the cases a cost-based threshold or a manual review "
+            "queue would target."
+        )
