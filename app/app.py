@@ -32,6 +32,7 @@ LIGHT = {
     "bg": "#F4F7FB", "surface": "#FFFFFF", "surface2": "#EAF0F7",
     "border": "#D9E2EC", "text": "#0A2540", "muted": "#5A6B80",
     "accent": "#0F3D6E", "on_accent": "#FFFFFF", "gold": "#C9A227",
+    "royal": "#4169E1", "on_royal": "#FFF8E7",
     "low": "#1B7F5A", "low_tint": "#E9F6F0",
     "mod": "#B7791F", "mod_tint": "#FBF3E2",
     "high": "#B42318", "high_tint": "#FBECEA",
@@ -41,6 +42,7 @@ DARK = {
     "bg": "#08131F", "surface": "#0E2135", "surface2": "#15304A",
     "border": "#22415A", "text": "#E7EEF6", "muted": "#90A6BC",
     "accent": "#3E7BC0", "on_accent": "#FFFFFF", "gold": "#D9B44A",
+    "royal": "#4C6BE8", "on_royal": "#FFF8E7",
     "low": "#35C08A", "low_tint": "rgba(53, 192, 138, 0.16)",
     "mod": "#E0B44A", "mod_tint": "rgba(224, 180, 74, 0.16)",
     "high": "#F2726B", "high_tint": "rgba(242, 114, 107, 0.16)",
@@ -60,6 +62,8 @@ def theme_css(p):
       --cr-muted: {p['muted']};
       --cr-accent: {p['accent']};
       --cr-accent-fg: {p['on_accent']};
+      --cr-royal: {p['royal']};
+      --cr-on-royal: {p['on_royal']};
       --cr-gold: {p['gold']};
       --cr-shadow: {p['shadow']};
       --cr-radius: 16px;
@@ -73,6 +77,7 @@ def theme_css(p):
       color: var(--cr-muted) !important;
     }}
     [data-testid="stWidgetLabel"] p {{ color: var(--cr-muted) !important; font-weight: 600; }}
+    [data-testid="stToggle"] label p {{ color: var(--cr-text) !important; font-weight: 600; }}
 
     section[data-testid="stSidebar"] {{
       background: var(--cr-surface) !important;
@@ -140,6 +145,67 @@ def theme_css(p):
       border-radius: 12px;
     }}
     hr {{ border-color: var(--cr-border) !important; }}
+
+    .cr-navbar {{
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0.6rem 1rem; margin: 0.1rem 0 0.6rem 0;
+      background: var(--cr-surface); border: 1px solid var(--cr-border);
+      border-radius: 14px; box-shadow: var(--cr-shadow);
+    }}
+    .cr-nav-left {{ display: flex; align-items: center; gap: 12px; }}
+    .cr-nav-logo {{
+      width: 36px; height: 36px; border-radius: 10px; flex: none;
+      background: var(--cr-accent); color: var(--cr-accent-fg);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 14px; letter-spacing: 0.02em;
+    }}
+    .cr-nav-title {{ font-weight: 700; font-size: 16px; color: var(--cr-text); line-height: 1.15; }}
+    .cr-nav-sub {{ font-size: 12px; color: var(--cr-muted); }}
+
+    [data-testid="stButtonGroup"] {{ gap: 0.4rem; flex-wrap: wrap; }}
+    [data-testid="stButtonGroup"] button {{
+      border-radius: 999px !important;
+      border: 1px solid var(--cr-border) !important;
+      background: var(--cr-surface) !important;
+      color: var(--cr-muted) !important;
+      font-weight: 600 !important;
+      padding: 0.35rem 1rem !important;
+    }}
+    [data-testid="stButtonGroup"] button:hover {{
+      border-color: var(--cr-royal) !important;
+      color: var(--cr-royal) !important;
+    }}
+    [data-testid="stButtonGroup"] button[kind="pillsActive"],
+    [data-testid="stButtonGroup"] button[kind="segmented_controlActive"],
+    [data-testid="stButtonGroup"] button[data-selected],
+    [data-testid="stButtonGroup"] button[data-selected="true"],
+    [data-testid="stButtonGroup"] button[aria-checked="true"],
+    [data-testid="stButtonGroup"] button[aria-pressed="true"] {{
+      background: var(--cr-royal) !important;
+      border-color: var(--cr-royal) !important;
+      color: var(--cr-on-royal) !important;
+    }}
+    [data-testid="stButtonGroup"] button[kind="pillsActive"] *,
+    [data-testid="stButtonGroup"] button[kind="segmented_controlActive"] *,
+    [data-testid="stButtonGroup"] button[data-selected] *,
+    [data-testid="stButtonGroup"] button[aria-checked="true"] *,
+    [data-testid="stButtonGroup"] button[aria-pressed="true"] * {{
+      color: var(--cr-on-royal) !important;
+      fill: var(--cr-on-royal) !important;
+      -webkit-text-fill-color: var(--cr-on-royal) !important;
+    }}
+
+    .stApp [data-testid="stButton"] > button[kind="primary"],
+    .stApp [data-testid="stButton"] > button[kind="primaryFormSubmit"] {{
+      background: var(--cr-royal) !important;
+      border-color: var(--cr-royal) !important;
+      color: var(--cr-on-royal) !important;
+    }}
+    .stApp [data-testid="stButton"] > button[kind="primary"] *,
+    .stApp [data-testid="stButton"] > button[kind="primaryFormSubmit"] * {{
+      color: var(--cr-on-royal) !important;
+      -webkit-text-fill-color: var(--cr-on-royal) !important;
+    }}
 
     .cr-card {{
       background: var(--cr-surface);
@@ -269,13 +335,17 @@ model, DECISION_THRESHOLD = load_model()
 comparison = load_comparison()
 dataset = load_dataset()
 
+# Light is the default (original colour scheme); the navbar toggle switches to dark.
+if "dark_mode" not in st.session_state:
+    st.session_state.dark_mode = False
+palette = DARK if st.session_state.dark_mode else LIGHT
+st.markdown(theme_css(palette), unsafe_allow_html=True)
+
 with st.sidebar:
     st.markdown('<div class="cr-brand">Credit Risk</div>'
                 '<div class="cr-brand-sub">Default prediction model</div>',
                 unsafe_allow_html=True)
     st.write("")
-    dark_mode = st.toggle("Dark theme", value=False, key="dark_mode")
-    st.divider()
     st.caption("Model")
     st.markdown("**Recommended:** Tuned XGBoost")
     st.markdown(f"**Decision threshold:** {DECISION_THRESHOLD:.1%}")
@@ -287,8 +357,25 @@ with st.sidebar:
     st.caption("Six models were compared in the notebook: Logistic Regression, "
                "Decision Tree, Random Forest, SVM, KNN and XGBoost.")
 
-palette = DARK if dark_mode else LIGHT
-st.markdown(theme_css(palette), unsafe_allow_html=True)
+# ---- Top navigation bar ----
+nav_brand, nav_toggle = st.columns([4, 1], vertical_alignment="center")
+with nav_brand:
+    st.markdown(
+        '<div class="cr-navbar"><div class="cr-nav-left">'
+        '<div class="cr-nav-logo">CR</div>'
+        '<div><div class="cr-nav-title">Credit Risk</div>'
+        '<div class="cr-nav-sub">Default prediction studio</div></div>'
+        '</div></div>',
+        unsafe_allow_html=True,
+    )
+with nav_toggle:
+    st.toggle("Dark mode", key="dark_mode")
+
+NAV_ITEMS = ["Assess an application", "Model comparison", "Data insights"]
+section = st.segmented_control("Section", NAV_ITEMS, default=NAV_ITEMS[0],
+                               label_visibility="collapsed", key="nav")
+if not section:
+    section = NAV_ITEMS[0]
 
 st.title("Credit Risk Default Prediction")
 st.caption(
@@ -297,11 +384,7 @@ st.caption(
     "probability of default and the model's decision."
 )
 
-tab_predict, tab_compare, tab_insights = st.tabs(
-    ["Assess an application", "Model comparison", "Data insights"]
-)
-
-with tab_predict:
+if section == NAV_ITEMS[0]:
     st.markdown(
         '<p class="cr-steps">Fill in the applicant and loan details, then press '
         '<strong>Assess default risk</strong>.</p>',
@@ -353,7 +436,7 @@ with tab_predict:
         st.divider()
         render_result(probability, palette)
 
-with tab_compare:
+elif section == NAV_ITEMS[1]:
     if comparison is None:
         st.warning("reports/model_comparison.csv was not found. Run the notebook first.")
     else:
@@ -381,7 +464,7 @@ with tab_compare:
             st.dataframe(ranked, width="stretch", hide_index=True)
         st.caption("Metrics are measured on the held-out test set. The table is sorted by F1.")
 
-with tab_insights:
+else:
     if dataset is None:
         st.warning("data/processed/credit_risk_cleaned.csv was not found. Run the notebook first.")
     else:
