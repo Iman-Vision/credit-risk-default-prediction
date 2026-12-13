@@ -32,7 +32,7 @@ LIGHT = {
     "bg": "#F4F7FB", "surface": "#FFFFFF", "surface2": "#EAF0F7",
     "border": "#D9E2EC", "text": "#0A2540", "muted": "#5A6B80",
     "accent": "#0F3D6E", "on_accent": "#FFFFFF", "gold": "#C9A227",
-    "royal": "#4169E1", "on_royal": "#FFF8E7",
+    "royal": "#0F3D6E", "on_royal": "#FFF8E7",
     "low": "#1B7F5A", "low_tint": "#E9F6F0",
     "mod": "#B7791F", "mod_tint": "#FBF3E2",
     "high": "#B42318", "high_tint": "#FBECEA",
@@ -42,7 +42,7 @@ DARK = {
     "bg": "#08131F", "surface": "#0E2135", "surface2": "#15304A",
     "border": "#22415A", "text": "#E7EEF6", "muted": "#90A6BC",
     "accent": "#3E7BC0", "on_accent": "#FFFFFF", "gold": "#D9B44A",
-    "royal": "#4C6BE8", "on_royal": "#FFF8E7",
+    "royal": "#0F3D6E", "on_royal": "#FFF8E7",
     "low": "#35C08A", "low_tint": "rgba(53, 192, 138, 0.16)",
     "mod": "#E0B44A", "mod_tint": "rgba(224, 180, 74, 0.16)",
     "high": "#F2726B", "high_tint": "rgba(242, 114, 107, 0.16)",
@@ -196,13 +196,16 @@ def theme_css(p):
     }}
 
     .stApp [data-testid="stButton"] > button[kind="primary"],
-    .stApp [data-testid="stButton"] > button[kind="primaryFormSubmit"] {{
+    .stApp [data-testid="stButton"] > button[kind="primaryFormSubmit"],
+    .stApp [data-testid="stFormSubmitButton"] > button,
+    .stApp [data-testid="stFormSubmitButton"] > button[kind="primaryFormSubmit"] {{
       background: var(--cr-royal) !important;
       border-color: var(--cr-royal) !important;
       color: var(--cr-on-royal) !important;
     }}
     .stApp [data-testid="stButton"] > button[kind="primary"] *,
-    .stApp [data-testid="stButton"] > button[kind="primaryFormSubmit"] * {{
+    .stApp [data-testid="stButton"] > button[kind="primaryFormSubmit"] *,
+    .stApp [data-testid="stFormSubmitButton"] > button * {{
       color: var(--cr-on-royal) !important;
       -webkit-text-fill-color: var(--cr-on-royal) !important;
     }}
