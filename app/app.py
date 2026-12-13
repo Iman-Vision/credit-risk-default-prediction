@@ -179,7 +179,8 @@ def theme_css(p):
 def load_model():
     saved = joblib.load(MODEL_PATH)
     if isinstance(saved, dict):
-        return saved["model"], float(saved.get("threshold", DEFAULT_THRESHOLD))
+        threshold = saved.get("threshold_recall", saved.get("threshold", DEFAULT_THRESHOLD))
+        return saved["model"], float(threshold)
     return saved, DEFAULT_THRESHOLD
 
 
