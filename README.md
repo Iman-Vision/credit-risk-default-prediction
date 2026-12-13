@@ -177,11 +177,11 @@ Metrics are for the default class (label 1). The split is 70/30, so the test set
 
 | Model | Training Time (s) | Accuracy | Precision | Recall | F1 | ROC-AUC | CV F1 (mean) |
 |---|---|---|---|---|---|---|---|
-| XGBoost | 2.25 | 0.9374 | 0.9668 | 0.7389 | 0.8376 | 0.9513 | 0.8313 |
-| Random Forest | 1.97 | 0.9355 | 0.9801 | 0.7197 | 0.8299 | 0.9341 | 0.8202 |
-| Decision Tree | 0.33 | 0.9316 | 0.9841 | 0.6985 | 0.8171 | 0.9027 | 0.8090 |
-| SVM (RBF) | 17.02 | 0.9115 | 0.9248 | 0.6482 | 0.7622 | 0.8924 | 0.7535 |
-| Logistic Regression | 0.37 | 0.8542 | 0.7395 | 0.5141 | 0.6065 | 0.8707 | 0.6230 |
+| XGBoost | 1.10 | 0.9374 | 0.9668 | 0.7389 | 0.8376 | 0.9513 | 0.8313 |
+| Random Forest | 0.94 | 0.9355 | 0.9801 | 0.7197 | 0.8299 | 0.9341 | 0.8202 |
+| Decision Tree | 0.14 | 0.9316 | 0.9841 | 0.6985 | 0.8171 | 0.9027 | 0.8090 |
+| SVM (RBF) | 6.97 | 0.9115 | 0.9248 | 0.6482 | 0.7622 | 0.8924 | 0.7535 |
+| Logistic Regression | 0.16 | 0.8542 | 0.7395 | 0.5141 | 0.6065 | 0.8707 | 0.6230 |
 
 The saved table, including the advantages and limitations of each algorithm, is in
 `reports/model_comparison.csv`.

@@ -4,7 +4,11 @@ import joblib
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(page_title="Credit Risk Default Prediction", layout="centered")
+st.set_page_config(
+    page_title="Credit Risk Default Prediction",
+    layout="centered",
+    initial_sidebar_state="expanded",
+)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 MODEL_PATH = BASE_DIR / "models" / "best_model.joblib"
@@ -18,21 +22,151 @@ FEATURE_ORDER = [
     "loan_to_income", "cred_hist_to_age", "emp_length_to_age",
 ]
 
-st.markdown(
-    """
+LIGHT = {
+    "bg": "#F4F7FB", "surface": "#FFFFFF", "surface2": "#EAF0F7",
+    "border": "#D9E2EC", "text": "#0A2540", "muted": "#5A6B80",
+    "accent": "#0F3D6E", "on_accent": "#FFFFFF", "gold": "#C9A227",
+    "low": "#1B7F5A", "low_tint": "#E9F6F0",
+    "mod": "#B7791F", "mod_tint": "#FBF3E2",
+    "high": "#B42318", "high_tint": "#FBECEA",
+    "shadow": "0 10px 30px rgba(10, 37, 64, 0.08)",
+}
+DARK = {
+    "bg": "#08131F", "surface": "#0E2135", "surface2": "#15304A",
+    "border": "#22415A", "text": "#E7EEF6", "muted": "#90A6BC",
+    "accent": "#3E7BC0", "on_accent": "#FFFFFF", "gold": "#D9B44A",
+    "low": "#35C08A", "low_tint": "rgba(53, 192, 138, 0.16)",
+    "mod": "#E0B44A", "mod_tint": "rgba(224, 180, 74, 0.16)",
+    "high": "#F2726B", "high_tint": "rgba(242, 114, 107, 0.16)",
+    "shadow": "0 14px 34px rgba(0, 0, 0, 0.45)",
+}
+
+
+def theme_css(p):
+    return f"""
     <style>
-    .stApp { background-color: #FAF9F7; }
-    h1, h2, h3 { color: #1B120E; }
-    div[data-testid="stFormSubmitButton"] button, div.stButton > button {
-        background-color: #8C6A4A; color: #FFFFFF; border: none;
-    }
-    div[data-testid="stFormSubmitButton"] button:hover, div.stButton > button:hover {
-        background-color: #6E5239; color: #FFFFFF;
-    }
+    :root {{
+      --cr-bg: {p['bg']};
+      --cr-surface: {p['surface']};
+      --cr-surface2: {p['surface2']};
+      --cr-border: {p['border']};
+      --cr-text: {p['text']};
+      --cr-muted: {p['muted']};
+      --cr-accent: {p['accent']};
+      --cr-accent-fg: {p['on_accent']};
+      --cr-gold: {p['gold']};
+      --cr-shadow: {p['shadow']};
+      --cr-radius: 16px;
+    }}
+    .stApp, [data-testid="stAppViewContainer"] {{ background: var(--cr-bg) !important; }}
+    .stApp, .stApp p, .stApp span, .stApp li, .stApp h1, .stApp h2,
+    .stApp h3, .stApp h4, .stApp label {{ color: var(--cr-text); }}
+    [data-testid="stHeader"] {{ background: transparent !important; }}
+    [data-testid="stToolbar"] {{ right: 1rem; }}
+    [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {{
+      color: var(--cr-muted) !important;
+    }}
+    [data-testid="stWidgetLabel"] p {{ color: var(--cr-muted) !important; font-weight: 600; }}
+
+    section[data-testid="stSidebar"] {{
+      background: var(--cr-surface) !important;
+      border-right: 1px solid var(--cr-border);
+    }}
+    section[data-testid="stSidebar"] * {{ color: var(--cr-text); }}
+
+    [data-testid="stForm"] {{
+      background: var(--cr-surface) !important;
+      border: 1px solid var(--cr-border) !important;
+      border-radius: var(--cr-radius);
+      padding: 1.25rem 1.5rem 0.5rem 1.5rem;
+      box-shadow: var(--cr-shadow);
+    }}
+
+    [data-baseweb="input"], [data-baseweb="base-input"],
+    [data-testid="stNumberInput"] [data-baseweb="input"],
+    [data-baseweb="select"] > div {{
+      background: var(--cr-surface2) !important;
+      border-color: var(--cr-border) !important;
+      border-radius: 10px !important;
+    }}
+    input, textarea {{
+      color: var(--cr-text) !important;
+      -webkit-text-fill-color: var(--cr-text) !important;
+      background: transparent !important;
+    }}
+    [data-baseweb="select"] svg {{ fill: var(--cr-muted) !important; }}
+    [data-testid="stNumberInput"] button {{
+      background: var(--cr-surface2) !important;
+      color: var(--cr-text) !important;
+      border-color: var(--cr-border) !important;
+    }}
+    [data-testid="stNumberInput"] button:hover {{ color: var(--cr-accent) !important; }}
+
+    .stApp button[kind="primary"], .stApp button[kind="primaryFormSubmit"] {{
+      background: var(--cr-accent) !important;
+      color: var(--cr-accent-fg) !important;
+      border: none !important;
+      font-weight: 600;
+    }}
+    .stApp button[kind="primary"]:hover, .stApp button[kind="primaryFormSubmit"]:hover {{
+      filter: brightness(1.12);
+      color: var(--cr-accent-fg) !important;
+    }}
+
+    [data-baseweb="tab-list"] {{ gap: 0.35rem; background: transparent !important; }}
+    [data-baseweb="tab"] {{ color: var(--cr-muted) !important; font-weight: 600; }}
+    [data-baseweb="tab"][aria-selected="true"] {{ color: var(--cr-accent) !important; }}
+    [data-baseweb="tab-highlight"] {{ background: var(--cr-accent) !important; }}
+    [data-baseweb="tab-border"] {{ background: var(--cr-border) !important; }}
+
+    [data-testid="stMetric"] {{
+      background: var(--cr-surface) !important;
+      border: 1px solid var(--cr-border);
+      border-radius: 12px;
+      padding: 0.85rem 1rem;
+    }}
+    [data-testid="stMetricValue"] {{ color: var(--cr-text) !important; }}
+    [data-testid="stMetricLabel"] p {{ color: var(--cr-muted) !important; }}
+
+    [data-testid="stExpander"] {{
+      background: var(--cr-surface) !important;
+      border: 1px solid var(--cr-border) !important;
+      border-radius: 12px;
+    }}
+    hr {{ border-color: var(--cr-border) !important; }}
+
+    .cr-card {{
+      background: var(--cr-surface);
+      border: 1px solid var(--cr-border);
+      border-radius: var(--cr-radius);
+      padding: 1.5rem 1.75rem 1.35rem 1.75rem;
+      box-shadow: var(--cr-shadow);
+    }}
+    .cr-card-head {{
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;
+    }}
+    .cr-card-title {{
+      font-size: 13px; font-weight: 700; color: var(--cr-muted);
+      letter-spacing: 0.09em; text-transform: uppercase;
+    }}
+    .cr-badge {{ font-size: 13px; font-weight: 600; padding: 4px 12px; border-radius: 999px; }}
+    .cr-prob {{ font-size: 46px; font-weight: 700; line-height: 1.1; margin: 4px 0 2px 0; }}
+    .cr-sub {{ font-size: 14px; color: var(--cr-muted); margin-bottom: 20px; }}
+    .cr-meter {{ position: relative; height: 12px; background: var(--cr-surface2); border-radius: 999px; }}
+    .cr-meter-fill {{ height: 100%; border-radius: 999px; }}
+    .cr-meter-marker {{ position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--cr-gold); }}
+    .cr-legend {{ display: flex; justify-content: space-between; font-size: 12px; color: var(--cr-muted); margin-top: 8px; }}
+    .cr-decision {{ margin-top: 18px; font-size: 15px; font-weight: 600; color: var(--cr-text); }}
+    .cr-hint {{ font-size: 13px; color: var(--cr-muted); margin-top: 10px; }}
+    .cr-brand {{ font-size: 20px; font-weight: 700; color: var(--cr-text); letter-spacing: -0.01em; }}
+    .cr-brand::after {{
+      content: ""; display: block; width: 38px; height: 3px;
+      background: var(--cr-gold); border-radius: 2px; margin-top: 8px;
+    }}
+    .cr-brand-sub {{ font-size: 13px; color: var(--cr-muted); margin-top: 2px; }}
+    .cr-steps {{ font-size: 14px; color: var(--cr-muted); margin: 0 0 12px 0; }}
     </style>
-    """,
-    unsafe_allow_html=True,
-)
+    """
 
 
 @st.cache_resource
@@ -47,17 +181,87 @@ def load_comparison():
     return None
 
 
+def risk_band(probability, p):
+    if probability >= DECISION_THRESHOLD:
+        return "High risk", p["high"], p["high_tint"]
+    if probability >= DECISION_THRESHOLD / 2:
+        return "Moderate risk", p["mod"], p["mod_tint"]
+    return "Low risk", p["low"], p["low_tint"]
+
+
+def render_result(probability, p):
+    label, color, tint = risk_band(probability, p)
+    is_default = probability >= DECISION_THRESHOLD
+    fill = max(0.0, min(1.0, probability)) * 100
+    marker = DECISION_THRESHOLD * 100
+    decision = ("Flagged — this borrower is likely to default."
+                if is_default else
+                "Not flagged — this borrower is likely to repay.")
+    st.markdown(
+        f"""
+        <div class="cr-card">
+          <div class="cr-card-head">
+            <span class="cr-card-title">Probability of default</span>
+            <span class="cr-badge" style="color:{color};background:{tint};">{label}</span>
+          </div>
+          <div class="cr-prob" style="color:{color};">{probability:.1%}</div>
+          <div class="cr-sub">chance this borrower fails to repay the loan</div>
+          <div class="cr-meter">
+            <div class="cr-meter-fill" style="width:{fill:.1f}%;background:{color};"></div>
+            <div class="cr-meter-marker" style="left:{marker:.1f}%;"></div>
+          </div>
+          <div class="cr-legend">
+            <span>0%</span>
+            <span>decision threshold {DECISION_THRESHOLD:.1%}</span>
+            <span>100%</span>
+          </div>
+          <div class="cr-decision">{decision}</div>
+          <div class="cr-hint">A model estimate, not a lending decision.</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 model = load_model()
+comparison = load_comparison()
+
+with st.sidebar:
+    st.markdown('<div class="cr-brand">Credit Risk</div>'
+                '<div class="cr-brand-sub">Default prediction model</div>',
+                unsafe_allow_html=True)
+    st.write("")
+    dark_mode = st.toggle("Dark theme", value=False, key="dark_mode")
+    st.divider()
+    st.caption("Model")
+    st.markdown(f"**Recommended:** {'Tuned XGBoost'}")
+    st.markdown(f"**Decision threshold:** {DECISION_THRESHOLD:.1%}")
+    if comparison is not None:
+        best = comparison.iloc[0]
+        st.markdown(f"**Test F1:** {best['F1']:.3f}")
+        st.markdown(f"**ROC-AUC:** {best['ROC-AUC']:.3f}")
+    st.divider()
+    st.caption("Five models were compared in the notebook: Logistic Regression, "
+               "Decision Tree, Random Forest, SVM and XGBoost.")
+
+palette = DARK if dark_mode else LIGHT
+st.markdown(theme_css(palette), unsafe_allow_html=True)
 
 st.title("Credit Risk Default Prediction")
 st.caption(
-    "Estimates the probability that a borrower will default on a loan, using the best "
-    "model from the notebook."
+    "This tool predicts whether a loan applicant is likely to **default** — that is, "
+    "fail to repay the loan. Enter the application details and press Assess to get the "
+    "probability of default and the model's decision."
 )
 
-tab_predict, tab_compare = st.tabs(["Predict", "Model comparison"])
+tab_predict, tab_compare = st.tabs(["Assess an application", "Model comparison"])
 
 with tab_predict:
+    st.markdown(
+        '<p class="cr-steps">Fill in the applicant and loan details, then press '
+        '<strong>Assess default risk</strong>.</p>',
+        unsafe_allow_html=True,
+    )
     with st.form("borrower_form"):
         left, right = st.columns(2)
         with left:
@@ -80,7 +284,8 @@ with tab_predict:
             cb_person_default_on_file = st.selectbox("Previous default on file", ["N", "Y"])
             cb_person_cred_hist_length = st.number_input("Credit history length (years)",
                                                          min_value=0, max_value=60, value=5)
-        submitted = st.form_submit_button("Predict")
+        submitted = st.form_submit_button("Assess default risk", type="primary",
+                                          width="stretch")
 
     if submitted:
         borrower = pd.DataFrame([{
@@ -101,22 +306,20 @@ with tab_predict:
         }])[FEATURE_ORDER]
 
         probability = float(model.predict_proba(borrower)[0, 1])
-        decision = "Default" if probability >= DECISION_THRESHOLD else "Repaid"
-
-        col_a, col_b = st.columns(2)
-        col_a.metric("Probability of default", f"{probability:.1%}")
-        col_b.metric("Decision", decision)
-        st.info(
-            f"At the selected threshold of {DECISION_THRESHOLD}, loans with a probability "
-            "at or above it are flagged as likely to default. This is a model estimate, "
-            "not a lending decision."
-        )
+        st.divider()
+        render_result(probability, palette)
 
 with tab_compare:
-    st.subheader("Model comparison")
-    comparison = load_comparison()
-    if comparison is not None:
-        st.dataframe(comparison, use_container_width=True, hide_index=True)
-        st.caption("Metrics are measured on the held-out test set. The table is sorted by F1.")
-    else:
+    if comparison is None:
         st.warning("reports/model_comparison.csv was not found. Run the notebook first.")
+    else:
+        best = comparison.iloc[0]
+        col_a, col_b, col_c = st.columns(3)
+        col_a.metric("Recommended model", best["Model"])
+        col_b.metric("F1 on test set", f"{best['F1']:.3f}")
+        col_c.metric("ROC-AUC", f"{best['ROC-AUC']:.3f}")
+        st.bar_chart(comparison.set_index("Model")["F1"], color=palette["accent"])
+        st.caption("F1 score by model on the held-out test set (higher is better).")
+        with st.expander("Full comparison table"):
+            st.dataframe(comparison, width="stretch", hide_index=True)
+        st.caption("Metrics are measured on the held-out test set. The table is sorted by F1.")
