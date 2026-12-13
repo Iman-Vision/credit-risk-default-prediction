@@ -292,6 +292,14 @@ pip install -r requirements.txt
 `requirements.txt` pins the exact versions used, which matters because the saved
 `best_model.joblib` is loaded by the same scikit-learn and XGBoost versions.
 
+The raw dataset is not committed (it is listed as a local-only input in `.gitignore`).
+Download `credit_risk_dataset.csv` from Kaggle (`laotse/credit-risk-dataset`) and place it
+in `data/raw/`:
+
+```
+data/raw/credit_risk_dataset.csv
+```
+
 Open `notebooks/01_credit_risk_model_comparison.ipynb`, select the `.venv` interpreter as
 the kernel, and run all cells from top to bottom. This regenerates the charts, the cleaned
 data, the comparison table and `models/best_model.joblib`.
